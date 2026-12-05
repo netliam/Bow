@@ -159,14 +159,21 @@ private struct ThemesPopover: View {
     @ObservedObject var controller: BKReaderController
     let onCustomize: () -> Void
     @Environment(\.dismiss) private var dismiss
+    /// Kept here: the controller doesn't publish this setting, so the label wouldn't follow the slider.
+    @State private var swipeThreshold = 0.3
+    @State private var showsSizeDots = false
+    @State private var hideDots: Task<Void, Never>?
 
     var body: some View {
         VStack(spacing: 14) {
             Text("Themes & Settings")
                 .font(.headline)
                 .foregroundStyle(.secondary)
-            HStack(spacing: 10) {
-                textSizeButtons
+            HStack(alignment: .top, spacing: 10) {
+                VStack(spacing: 8) {
+                    textSizeButtons
+                    sizeDots
+                }
                 Button {
                     controller.followsSystemAppearance.toggle()
                 } label: {
@@ -186,8 +193,8 @@ private struct ThemesPopover: View {
                 Text("Swipe Resistance").font(.subheadline)
                 HStack {
                     // BookKit allows 5% to 90%; 10% to 90% keeps the ends usable.
-                    Slider(value: $controller.swipeTurnThreshold, in: 0.1...0.9, step: 0.05)
-                    Text(controller.swipeTurnThreshold, format: .percent.precision(.fractionLength(0)))
+                    Slider(value: $swipeThreshold, in: 0.1...0.9, step: 0.05)
+                    Text(swipeThreshold, format: .percent.precision(.fractionLength(0)))
                         .monospacedDigit()
                         .frame(width: 40, alignment: .trailing)
                         .font(.caption)
@@ -206,6 +213,32 @@ private struct ThemesPopover: View {
         }
         .padding(16)
         .frame(width: 300)
+        .onAppear { swipeThreshold = controller.swipeTurnThreshold }
+        .onChange(of: controller.textSize) {
+            hideDots?.cancel()
+            showsSizeDots = true
+            hideDots = Task {
+                try? await Task.sleep(for: .seconds(1.5))
+                if !Task.isCancelled { showsSizeDots = false }
+            }
+        }
+        .onChange(of: swipeThreshold) { controller.swipeTurnThreshold = swipeThreshold }
+    }
+
+    /// One dot per text size, up to the current one filled; shown for a moment after the size changes.
+    private var sizeDots: some View {
+        HStack(spacing: 0) {
+            ForEach(Array(BKReaderController.textSizeRange), id: \.self) { step in
+                Circle()
+                    .fill(step <= controller.textSize ? Color.primary : Color.primary.opacity(0.2))
+                    .frame(width: 6, height: 6)
+                    .frame(maxWidth: .infinity)
+            }
+        }
+        .opacity(showsSizeDots ? 1 : 0)
+        .animation(.easeInOut(duration: 0.3), value: showsSizeDots)
+        .animation(.easeInOut(duration: 0.2), value: controller.textSize)
+        .accessibilityHidden(true)
     }
 
     private var textSizeButtons: some View {
