@@ -23,6 +23,8 @@ struct RootView: View {
     @State private var tab: Tab = .home
     #if os(macOS)
     @State private var stacks = PageStacks<Tab>()
+    /// Where a book's cover flies from its tile into its card.
+    @Namespace private var cardSpace
     #endif
     @State private var actions = AppActions()
     /// Each tab's pages, kept here so that on a Mac, where the reader replaces the tabs, closing it returns to the book.
@@ -95,6 +97,11 @@ struct RootView: View {
             }
         }
         .tabViewStyle(.sidebarAdaptable)
+        .tabViewSidebarBottomBar {
+            AccountButton(showsName: true)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 8)
+        }
         .fileImporter(isPresented: $actions.isImporting, allowedContentTypes: Self.bookTypes,
                       allowsMultipleSelection: true) { result in
             if case .success(let urls) = result { intake.receive(urls) }
@@ -114,6 +121,11 @@ struct RootView: View {
                 .sheetSize()
         }
         .task { await librarySync.syncAll(modelContext.container) }
+        #if os(iOS)
+        .fullScreenCover(item: Binding(get: { actions.readerBook }, set: { if $0 == nil { actions.closeReader() } })) {
+            ReaderScreen(book: $0)
+        }
+        #endif
         // Outermost, so the sheets above get it too: a sheet's content reads the environment where it's attached.
         .environment(actions)
     }
@@ -127,7 +139,12 @@ extension RootView {
         NavigationStack {
             MacPageStack(stack: stack) { root().pageAppear() } page: { bookPage($0) }
         }
+        // In the tab, so the card leaves the sidebar uncovered.
+        .overlay {
+            BookCardOverlay(card: actions.card, space: cardSpace)
+        }
         .environment(stack)
+        .environment(\.bookCardSpace, cardSpace)
         #else
         NavigationStack(path: path(tab)) { root().bookDestinations() }
         #endif
@@ -175,12 +192,66 @@ final class AppActions {
     var isAddingServer = false
     var isImporting = false
     var isShowingAccounts = false
-    /// The book open in the reader on a Mac, where the reader replaces the window's content.
+    /// The book open in the reader: on a Mac in place of the window's content, elsewhere over the whole screen.
     private(set) var readerBook: Book?
+    /// The book card over the window on a Mac.
+    private(set) var card: Card?
+
+    struct Card {
+        var books: [Book]
+        var index: Int
+        /// Which way the last arrow went, for the slide.
+        var forward = true
+        /// The link whose cover flew out of its tile, and flies back on close; nil once the arrows move on. The link,
+        /// not the book, since a book can show in several rows at once.
+        var heroLink: UUID?
+        /// The flying cover has reached the card, which now draws its own.
+        var landed = false
+        /// The card is going away and the cover flying home.
+        var closing = false
+        var book: Book { books[index] }
+    }
 
     func openReader(_ book: Book) {
         slideWindow(opening: true)
+        card = nil
         readerBook = book
+    }
+
+    /// Opens `book`'s card; `books` is the row it's in, for the card's arrows.
+    func showCard(_ book: Book, among books: [Book], from link: UUID) {
+        let row = books.contains { $0.id == book.id } ? books : [book]
+        withAnimation(.smooth(duration: 0.45)) {
+            card = Card(books: row, index: row.firstIndex { $0.id == book.id } ?? 0, heroLink: link)
+        }
+        Task {
+            try? await Task.sleep(for: .seconds(0.5))
+            if card?.heroLink == link { card?.landed = true }
+        }
+    }
+
+    func stepCard(by step: Int) {
+        guard let current = card, current.books.indices.contains(current.index + step) else { return }
+        // The direction first, so the outgoing card's transition already knows which way to go.
+        card?.forward = step > 0
+        Task {
+            guard var next = card, next.books.indices.contains(next.index + step) else { return }
+            next.index += step
+            next.heroLink = nil
+            withAnimation(.smooth(duration: 0.35)) { card = next }
+        }
+    }
+
+    func closeCard() {
+        guard let current = card, !current.closing else { return }
+        // The flying cover takes over from the card's, then flies home while the card shrinks; only then does it go,
+        // so it and the tile are never both the cover's source.
+        card?.landed = false
+        Task {
+            withAnimation(.smooth(duration: 0.4)) { card?.closing = true }
+            try? await Task.sleep(for: .seconds(0.45))
+            if card?.closing == true { card = nil }
+        }
     }
 
     func closeReader() {
@@ -215,22 +286,25 @@ extension View {
             }
     }
 
-    /// The account button at the top of Home and Library.
+    /// The account button at the top of Home and Library on iPhone; the sidebar has it at the bottom.
     func accountToolbar() -> some View { modifier(AccountToolbar()) }
 }
 
 private struct AccountToolbar: ViewModifier {
     @Environment(\.pageCovered) private var covered
+    @Environment(\.horizontalSizeClass) private var sizeClass
 
     func body(content: Content) -> some View {
         content.toolbar {
-            if !covered { ToolbarItem(placement: .primaryAction) { AccountButton() } }
+            if !covered, sizeClass != .regular { ToolbarItem(placement: .primaryAction) { AccountButton() } }
         }
     }
 }
 
 /// The signed-in account's initials (or a person), opening accounts and settings.
 struct AccountButton: View {
+    /// With the account's name beside the initials, as at the bottom of the sidebar.
+    var showsName = false
     @Environment(AppActions.self) private var actions
     @Query(sort: \Account.createdAt) private var accounts: [Account]
 
@@ -238,23 +312,45 @@ struct AccountButton: View {
         Button {
             actions.isShowingAccounts = true
         } label: {
-            if let initials {
-                Text(initials)
-                    .font(.footnote.weight(.semibold))
-                    .foregroundStyle(.white)
-                    .frame(width: 30, height: 30)
-                    .background(Color.accentColor.gradient, in: .circle)
-            } else {
-                Image(systemName: "person.crop.circle")
+            HStack(spacing: 10) {
+                if let name {
+                    Text(String(name.prefix(2)).uppercased())
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(.white)
+                        .frame(width: 30, height: 30)
+                        .background(Color.accentColor.gradient, in: .circle)
+                } else {
+                    Image(systemName: "person.crop.circle")
+                        .font(showsName ? .title2 : nil)
+                }
+                if showsName {
+                    Text(name ?? "Accounts & Settings")
+                        .font(.body.weight(.medium))
+                        .lineLimit(1)
+                    Spacer(minLength: 0)
+                }
             }
+            .contentShape(.rect)
         }
+        .buttonStyle(PlainInSidebar(isOn: showsName))  // The toolbar keeps its own style on iPhone.
         .accessibilityLabel("Accounts")
     }
 
-    private var initials: String? {
+    private var name: String? {
         guard let account = accounts.first(where: { $0.kind == .grimmory }) else { return nil }
-        let name = account.username ?? account.displayName
-        return String(name.prefix(2)).uppercased()
+        return account.username ?? account.displayName
+    }
+}
+
+private struct PlainInSidebar: PrimitiveButtonStyle {
+    let isOn: Bool
+
+    func makeBody(configuration: Configuration) -> some View {
+        if isOn {
+            Button(configuration).buttonStyle(.plain)
+        } else {
+            Button(configuration).buttonStyle(.automatic)
+        }
     }
 }
 

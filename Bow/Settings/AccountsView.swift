@@ -40,6 +40,7 @@ struct AccountsView: View {
                     } label: {
                         Row(title: "Add Grimmory Server", symbol: "plus", color: .green)
                     }
+                    .buttonStyle(.plain)  // A Mac draws a bordered button inside the row otherwise.
                 }
                 Section("On This Device") {
                     Button {
@@ -48,12 +49,14 @@ struct AccountsView: View {
                     } label: {
                         Row(title: "Add Books from Files", symbol: "doc.badge.plus", color: .orange)
                     }
+                    .buttonStyle(.plain)  // A Mac draws a bordered button inside the row otherwise.
                     Button {
                         Task { await librarySync.syncAll(modelContext.container) }
                     } label: {
                         Row(title: librarySync.isSyncing ? "Syncing…" : "Sync Now",
                             symbol: "arrow.triangle.2.circlepath", color: .indigo)
                     }
+                    .buttonStyle(.plain)  // A Mac draws a bordered button inside the row otherwise.
                     .disabled(librarySync.isSyncing)
                 }
                 Section {
@@ -69,7 +72,7 @@ struct AccountsView: View {
                 }
             }
             .formStyle(.grouped)
-            .tint(.primary)  // Rows read as list items, not links; Remove keeps its own red.
+            .tint(.primary)
             .navigationTitle("Accounts")
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }

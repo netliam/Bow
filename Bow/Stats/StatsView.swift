@@ -137,12 +137,14 @@ struct StatsView: View {
         VStack(alignment: .leading, spacing: 10) {
             SectionHeader(title: "Time of Day", subtitle: "When you read this year")
             Chart(0..<24, id: \.self) { hour in
-                BarMark(x: .value("Hour", hour), y: .value("Minutes", (stats.secondsByHour[hour] ?? 0) / 60))
+                // A span per hour: on a plain number axis, Charts can't tell how wide a bar should be.
+                BarMark(xStart: .value("Hour", Double(hour) + 0.1), xEnd: .value("Hour", Double(hour) + 0.9),
+                        y: .value("Minutes", (stats.secondsByHour[hour] ?? 0) / 60))
                     .foregroundStyle(Color.accentColor.gradient)
             }
             .chartXAxis {
                 AxisMarks(values: [0, 6, 12, 18]) { value in
-                    AxisValueLabel { Text(Self.hourLabel(value.as(Int.self) ?? 0)) }
+                    AxisValueLabel { Text(Self.hourLabel(Int(value.as(Double.self) ?? 0))) }
                 }
             }
             .chartYAxisLabel("min")

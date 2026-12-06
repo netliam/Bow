@@ -62,7 +62,7 @@ struct HomeView: View {
                 ScrollView(.horizontal) {
                     LazyHStack(alignment: .top, spacing: 16) {
                         ForEach(books) { book in
-                            PageLink(value: book) {
+                            BookLink(book: book, books: books) {
                                 CoverTile(book: book, width: large ? 150 : 112)
                             }
                             .buttonStyle(.plain)
@@ -183,7 +183,7 @@ private struct ContinueSection: View {
             ScrollView(.horizontal) {
                 LazyHStack(spacing: 14) {
                     ForEach(books) { book in
-                        PageLink(value: book) { ContinueCard(book: book) }
+                        BookLink(book: book, books: books) { ContinueCard(book: book) }
                             .buttonStyle(.plain)
                     }
                 }

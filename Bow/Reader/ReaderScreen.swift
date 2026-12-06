@@ -48,7 +48,6 @@ struct ReaderScreen: View {
         let epub: BKEpubBook
     }
 
-    /// Where to start, read from the server.
     struct ServerPosition {
         let spineIndex: Int
         let coords: String
@@ -65,7 +64,7 @@ struct ReaderScreen: View {
         Group {
             if let reader {
                 if isMac {
-                    reader.view.modifier(MacReaderLayout(controller: controller, panels: macPanels, hasSettings: true, epub: reader.epub, onClose: close))
+                    reader.view.modifier(MacReaderLayout(controller: controller, panels: macPanels, hasSettings: true, epub: reader.epub, spineIndex: book.progress?.spineIndex, onClose: close))
                 } else {
                     reader.view
                 }

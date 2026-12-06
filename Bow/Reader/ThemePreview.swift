@@ -9,23 +9,40 @@ enum ThemePreviewBook {
         "Romy flew into a rage one night and threw David out in the street, because she said he was stealing her ideas.",
     ]
 
-    /// The first two full paragraphs of `epub`, as plain text.
-    /// shortcut: reads the first dozen chapters with a regex and drops the book's own styling; upgrade if a book's
-    /// opening is all images or fixed layout (it then falls back to `sample`).
-    static func paragraphs(of epub: BKEpubBook?) -> [String] {
+    /// Where the reader is: a chapter, and how far through it (0–1).
+    struct Spot { let spineIndex: Int; let fraction: Double }
+
+    /// The first two full paragraphs from `start` on (the reader's page), or else from the book's beginning, as plain
+    /// text.
+    /// shortcut: places the page by its share of the chapter's HTML, so it can land a paragraph or so off; reads at
+    /// most a dozen chapters with a regex and drops the book's own styling. Falls back to `sample` when a book's
+    /// opening is all images or fixed layout.
+    static func paragraphs(of epub: BKEpubBook?, from start: Spot? = nil) -> [String] {
         guard let epub else { return sample }
+        if let start {
+            let found = paragraphs(of: epub, spineIndex: start.spineIndex, fraction: start.fraction)
+            if !found.isEmpty { return found }
+        }
+        let found = paragraphs(of: epub, spineIndex: 0, fraction: 0)
+        return found.isEmpty ? sample : found
+    }
+
+    private static func paragraphs(of epub: BKEpubBook, spineIndex: Int, fraction: Double) -> [String] {
         var found: [String] = []
-        for index in epub.spine.indices.prefix(12) where !epub.isFixedLayout(spineIndex: index) {
+        for index in epub.spine.indices.dropFirst(spineIndex).prefix(12) where !epub.isFixedLayout(spineIndex: index) {
             guard let url = epub.chapterURL(forSpineIndex: index), let html = try? String(contentsOf: url, encoding: .utf8),
                   let paragraph = try? Regex(#"<p\b[^>]*>(.*?)</p>"#).dotMatchesNewlines()
             else { continue }
-            for match in html.matches(of: paragraph) {
+            // Only the first chapter starts part-way, at the page.
+            let skip = index == spineIndex ? Int(Double(html.count) * min(max(fraction, 0), 1)) : 0
+            let startIndex = html.index(html.startIndex, offsetBy: skip)
+            for match in html[startIndex...].matches(of: paragraph) {
                 let text = plain(String(html[match.range]))
                 if text.count >= 150 { found.append(String(text.prefix(600))) }
                 if found.count == 2 { return found }
             }
         }
-        return found.isEmpty ? sample : found
+        return found
     }
 
     private static func plain(_ html: String) -> String {
@@ -41,8 +58,8 @@ enum ThemePreviewBook {
     }
 
     /// Written to a temporary folder (BookKit parses an unzipped EPUB).
-    static func book(from epub: BKEpubBook?) -> BKEpubBook? {
-        let body = paragraphs(of: epub).map {
+    static func book(from epub: BKEpubBook?, at start: Spot?) -> BKEpubBook? {
+        let body = paragraphs(of: epub, from: start).map {
             "<p>\($0.replacingOccurrences(of: "&", with: "&amp;").replacingOccurrences(of: "<", with: "&lt;"))</p>"
         }.joined()
         let root = FileManager.default.temporaryDirectory.appending(path: "bow-theme-preview", directoryHint: .isDirectory)
@@ -92,10 +109,10 @@ struct ThemePreview: View {
     let controller: BKReaderController
     private let reader: BKReaderView?
 
-    /// `epub` is the book that's open: its first paragraphs are the sample text.
-    init(controller: BKReaderController, epub: BKEpubBook?) {
+    /// `epub` is the book that's open: its first full paragraphs from `start` are the sample text.
+    init(controller: BKReaderController, epub: BKEpubBook?, start: ThemePreviewBook.Spot?) {
         self.controller = controller
-        if let book = ThemePreviewBook.book(from: epub) {
+        if let book = ThemePreviewBook.book(from: epub, at: start) {
             var configuration = BKReaderConfiguration()
             configuration.bookId = "theme-preview"
             configuration.defaults = UserDefaults(suiteName: "app.bow.reader") ?? .standard

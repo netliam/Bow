@@ -9,6 +9,7 @@ import CoreImage
 struct CoverView: View {
     let book: Book
     @State private var image: PlatformImage?
+    @Environment(\.coverHero) private var hero
 
     var body: some View {
         ZStack {
@@ -23,6 +24,7 @@ struct CoverView: View {
         .aspectRatio(2 / 3, contentMode: .fit)
         .clipShape(.rect(cornerRadius: 4))
         .shadow(color: .black.opacity(0.15), radius: 3, y: 2)
+        .modifier(HeroMatch(hero: hero))
         .task(id: CoverRequest(book)) {
             image = await Self.image(for: book)
         }
