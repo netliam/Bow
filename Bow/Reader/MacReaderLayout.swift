@@ -6,14 +6,34 @@ import SwiftUI
 @Observable
 final class MacReaderPanels {
     var contents = false
+    var bookmarks = false
+    var highlights = false
     var search = false
     var themes = false
     var customizing = false
+    /// Toolbar buttons show after a click and fade after a pause, leaving the page, title, page numbers and arrows.
+    var chromeVisible = true
+    private var hideTask: Task<Void, Never>?
+
+    private var isPanelOpen: Bool { contents || bookmarks || highlights || search || themes || customizing }
+
+    func revealChrome() {
+        withAnimation(.easeInOut(duration: 0.3)) { chromeVisible = true }
+        hideTask?.cancel()
+        hideTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(3))
+            guard !Task.isCancelled, let self else { return }
+            if isPanelOpen { revealChrome() } else { withAnimation(.easeInOut(duration: 0.3)) { chromeVisible = false } }
+        }
+    }
 
     /// For `BKReaderConfiguration.presentPanel` and the PDF builder: the panels Bow shows as popovers.
     func present(_ panel: BKReaderPanel) -> Bool {
+        revealChrome()  // The popovers hang off toolbar buttons, which must exist.
         switch panel {
         case .contents: contents = true
+        case .bookmarks: bookmarks = true
+        case .highlights: highlights = true
         case .search: search = true
         case .settings: themes = true
         default: return false
@@ -29,25 +49,62 @@ struct MacReaderLayout: ViewModifier {
     let hasSettings: Bool
     /// The open EPUB, for the Customize Theme preview's text.
     var epub: BKEpubBook?
+    /// The chapter the reader is in, for the preview to start at the current page.
+    var spineIndex: Int?
     let onClose: () -> Void
     static let margin: CGFloat = 38
     static let textInset: CGFloat = 24
+    static let toolbarHeight: CGFloat = 52
+    /// Room under the text for the page numbers (BookKit keeps a little more above them).
+    static let footerHeight: CGFloat = 24
+
+    /// Drawn on the page rather than in the toolbar, so it stays when the toolbar hides.
+    private var title: some View {
+        Text(controller.title)
+            .font(.headline)
+            .foregroundStyle(.secondary)
+            .lineLimit(1)
+            .padding(.horizontal, 200)  // Clear of the toolbar buttons.
+            .frame(height: Self.toolbarHeight)
+            .allowsHitTesting(false)
+    }
+
+    private var spot: ThemePreviewBook.Spot? {
+        guard let spineIndex else { return nil }
+        let pages = controller.visiblePages
+        let fraction = pages.flatMap { pages in
+            pages.chapter.flatMap { range in
+                pages.chapterTotal.map { Double(range.lowerBound - 1) / Double(max($0, 1)) }
+            }
+        }
+        return ThemePreviewBook.Spot(spineIndex: spineIndex, fraction: fraction ?? 0)
+    }
 
     func body(content: Content) -> some View {
         let page = hasSettings ? controller.preview(of: controller.theme) : nil
         let ink = page?.text ?? .primary
         content
+            .simultaneousGesture(TapGesture().onEnded { panels.revealChrome() })
+            .task { panels.revealChrome() }
             .padding(.horizontal, Self.margin)
+            #if os(macOS)
+            // A fixed top, so hiding the toolbar doesn't change the page size and repaginate.
+            .padding(.top, Self.toolbarHeight)
+            .padding(.bottom, Self.footerHeight)
+            .ignoresSafeArea(.container, edges: .top)
+            .overlay(alignment: .top) { title.ignoresSafeArea(.container, edges: .top) }
+            #endif
             .background((page?.background ?? Color.pageBackground).ignoresSafeArea())
             .overlay(alignment: .leading) { arrow(forward: false, ink: ink) }
             .overlay(alignment: .trailing) { arrow(forward: true, ink: ink) }
             .overlay(alignment: .bottom) { footer(ink: ink) }
             .toolbar { toolbar }
-            .sheet(isPresented: $panels.customizing) { CustomizeThemeSheet(controller: controller, epub: epub) }
+            .sheet(isPresented: $panels.customizing) { CustomizeThemeSheet(controller: controller, epub: epub, start: spot) }
             .toolbarRole(.editor)
             .toolbar(removing: .title)
             #if os(macOS)
             .toolbarBackgroundVisibility(.hidden, for: .windowToolbar)
+            .toolbarVisibility(panels.chromeVisible ? .visible : .hidden, for: .windowToolbar)
             #endif
             #if os(iOS)
             .toolbarVisibility(.visible, for: .navigationBar)  // BookKit's view hides the bar for its own controls.
@@ -72,27 +129,29 @@ struct MacReaderLayout: ViewModifier {
 
     private func footer(ink: Color) -> some View {
         let pages = controller.visiblePages
-        return ZStack(alignment: .bottomTrailing) {
+        // One baseline for the page numbers and the pages left, so they read as one line.
+        return ZStack(alignment: Alignment(horizontal: .trailing, vertical: .lastTextBaseline)) {
             // Until the whole book is counted (it takes a while on a long one), the pages of the chapter.
             if let range = pages?.book ?? pages?.chapter, let total = pages?.bookTotal ?? pages?.chapterTotal {
                 let suffix = pages?.book == nil ? " in chapter" : ""
                 HStack(spacing: 0) {
                     ForEach(Array(range), id: \.self) { number in
-                        Text("\(number) of \(total)\(suffix)")
+                        // While reading, just the number; with the toolbar showing, the total too.
+                        Text(panels.chromeVisible ? "\(number) of \(total)\(suffix)" : "\(number)")
                             .frame(maxWidth: .infinity)
                     }
                 }
                 .font(.footnote.weight(.medium).monospacedDigit())
-                .padding(.bottom, 18)
             }
-            if let left = pages?.pagesLeftInChapter, left > 0 {
+            // Only with the toolbar, like the totals: hidden while reading.
+            if panels.chromeVisible, let left = pages?.pagesLeftInChapter, left > 0 {
                 Text(left == 1 ? "1 page left in chapter" : "\(left) pages left in chapter")
                     .font(.caption.weight(.medium))
             }
         }
         .foregroundStyle(ink.opacity(0.55))
         .padding(.horizontal, Self.margin)
-        .padding(.bottom, 4)
+        .padding(.bottom, 22)
         .allowsHitTesting(false)
     }
 
@@ -100,13 +159,24 @@ struct MacReaderLayout: ViewModifier {
         ToolbarItem(placement: .navigation) {
             Button("Back", systemImage: "chevron.backward", action: onClose)
         }
-        ToolbarItem(placement: .navigation) {
-            Button("Contents, Bookmarks and Highlights", systemImage: "list.bullet") { panels.contents = true }
+        ToolbarItemGroup(placement: .navigation) {
+            Button("Contents", systemImage: "list.bullet") { panels.contents = true }
                 .popover(isPresented: $panels.contents) {
                     BKReaderPanelView(.contents, controller: controller) { panels.contents = false }
                         .frame(width: 360, height: 520)
                 }
+            Button("Bookmarks", systemImage: "bookmark.square") { panels.bookmarks = true }
+                .popover(isPresented: $panels.bookmarks) {
+                    BKReaderPanelView(.bookmarks, controller: controller) { panels.bookmarks = false }
+                        .frame(width: 360, height: 520)
+                }
+            Button("Highlights", systemImage: "highlighter") { panels.highlights = true }
+                .popover(isPresented: $panels.highlights) {
+                    BKReaderPanelView(.highlights, controller: controller) { panels.highlights = false }
+                        .frame(width: 360, height: 520)
+                }
         }
+        #if os(iOS)
         ToolbarItem(placement: .secondaryAction) {
             Text(controller.title)
                 .font(.headline)
@@ -114,6 +184,9 @@ struct MacReaderLayout: ViewModifier {
                 .lineLimit(1)
         }
         .sharedBackgroundVisibility(.hidden)
+        #else
+        ToolbarSpacer(.flexible)  // Without the title item, the group below would sit next to Contents.
+        #endif
         ToolbarItemGroup(placement: .primaryAction) {
             if hasSettings {
                 Button("Themes & Settings", systemImage: "textformat.size") { panels.themes = true }
@@ -121,8 +194,9 @@ struct MacReaderLayout: ViewModifier {
             }
             Button("Search", systemImage: "magnifyingglass") { panels.search = true }
                 .popover(isPresented: $panels.search) {
+                    // No height: it fits the field and recent searches, and grows for results.
                     BKReaderPanelView(.search(""), controller: controller) { panels.search = false }
-                        .frame(width: 380, height: 520)
+                        .frame(width: 380)
                 }
             
             Button(controller.isCurrentPageBookmarked ? "Remove Bookmark" : "Add Bookmark",
@@ -292,6 +366,7 @@ private struct ThemesPopover: View {
 private struct CustomizeThemeSheet: View {
     @ObservedObject var controller: BKReaderController
     let epub: BKEpubBook?
+    let start: ThemePreviewBook.Spot?
     @StateObject private var preview = BKReaderController()
     @Environment(\.dismiss) private var dismiss
 
@@ -301,18 +376,20 @@ private struct CustomizeThemeSheet: View {
                 Text("Customize Theme").font(.headline)
                 HStack {
                     Button("Close", systemImage: "xmark") { dismiss() }
-                        .labelStyle(.iconOnly)
                         .buttonStyle(.glass)
                         .keyboardShortcut(.cancelAction)
                     Spacer()
                     Button("Done", systemImage: "checkmark") { dismiss() }
-                        .labelStyle(.iconOnly)
                         .buttonStyle(.glassProminent)
                         .keyboardShortcut(.defaultAction)
                 }
+                // A sheet has no window toolbar, so its buttons get the toolbar's round glass only by hand.
+                .labelStyle(.iconOnly)
+                .buttonBorderShape(.circle)
+                .controlSize(.large)
             }
             .padding()
-            ThemePreview(controller: preview, epub: epub)
+            ThemePreview(controller: preview, epub: epub, start: start)
                 .frame(height: 230)
                 .mask(LinearGradient(stops: [.init(color: .black, location: 0.7), .init(color: .clear, location: 1)],
                                      startPoint: .top, endPoint: .bottom))
@@ -351,6 +428,7 @@ private struct CustomizeThemeSheet: View {
         spacing("Character Spacing", value: layout(\.characterSpacing))
         spacing("Word Spacing", value: layout(\.wordSpacing))
     }
+    
 
     private func spacing(_ title: LocalizedStringKey, value: Binding<Int>) -> some View {
         LabeledContent(title) {

@@ -6,8 +6,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/netliam/BookKit.git",
       "state" : {
-        "branch" : "0.4.7",
-        "revision" : "047d271f3f572fdab2f9ca76884902def7923a8c"
+        "branch" : "0.5.14",
+        "revision" : "38cfe388e7154c1523eef7b2da50bbe1c277ea1a"
       }
     },
     {

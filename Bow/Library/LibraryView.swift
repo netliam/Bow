@@ -305,7 +305,7 @@ struct BookGrid: View {
         LazyVGrid(columns: [GridItem(.adaptive(minimum: 120, maximum: 180), spacing: 20)], spacing: 24) {
             ForEach(books) { book in
                 VStack(alignment: .leading, spacing: 6) {
-                    PageLink(value: book) {
+                    BookLink(book: book, books: books) {
                         BookTile(book: book, showsSeriesNumber: showsSeriesNumber, style: style)
                     }
                     .buttonStyle(.plain)
