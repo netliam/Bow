@@ -1077,6 +1077,142 @@ extension Components {
                 case publicShelf
             }
         }
+        /// - Remark: Generated from `#/components/schemas/AudiobookChapter`.
+        internal struct AudiobookChapter: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/AudiobookChapter/durationMs`.
+            internal var durationMs: Swift.Int64?
+            /// - Remark: Generated from `#/components/schemas/AudiobookChapter/endTimeMs`.
+            internal var endTimeMs: Swift.Int64?
+            /// - Remark: Generated from `#/components/schemas/AudiobookChapter/index`.
+            internal var index: Swift.Int32?
+            /// - Remark: Generated from `#/components/schemas/AudiobookChapter/startTimeMs`.
+            internal var startTimeMs: Swift.Int64?
+            /// - Remark: Generated from `#/components/schemas/AudiobookChapter/title`.
+            internal var title: Swift.String?
+            /// Creates a new `AudiobookChapter`.
+            ///
+            /// - Parameters:
+            ///   - durationMs:
+            ///   - endTimeMs:
+            ///   - index:
+            ///   - startTimeMs:
+            ///   - title:
+            internal init(
+                durationMs: Swift.Int64? = nil,
+                endTimeMs: Swift.Int64? = nil,
+                index: Swift.Int32? = nil,
+                startTimeMs: Swift.Int64? = nil,
+                title: Swift.String? = nil
+            ) {
+                self.durationMs = durationMs
+                self.endTimeMs = endTimeMs
+                self.index = index
+                self.startTimeMs = startTimeMs
+                self.title = title
+            }
+            internal enum CodingKeys: String, CodingKey {
+                case durationMs
+                case endTimeMs
+                case index
+                case startTimeMs
+                case title
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/AudiobookInfo`.
+        internal struct AudiobookInfo: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/AudiobookInfo/author`.
+            internal var author: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/AudiobookInfo/bitrate`.
+            internal var bitrate: Swift.Int32?
+            /// - Remark: Generated from `#/components/schemas/AudiobookInfo/bookFileId`.
+            internal var bookFileId: Swift.Int64?
+            /// - Remark: Generated from `#/components/schemas/AudiobookInfo/bookId`.
+            internal var bookId: Swift.Int64?
+            /// - Remark: Generated from `#/components/schemas/AudiobookInfo/channels`.
+            internal var channels: Swift.Int32?
+            /// - Remark: Generated from `#/components/schemas/AudiobookInfo/chapters`.
+            internal var chapters: [Components.Schemas.AudiobookChapter]?
+            /// - Remark: Generated from `#/components/schemas/AudiobookInfo/codec`.
+            internal var codec: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/AudiobookInfo/durationMs`.
+            internal var durationMs: Swift.Int64?
+            /// - Remark: Generated from `#/components/schemas/AudiobookInfo/folderBased`.
+            internal var folderBased: Swift.Bool?
+            /// - Remark: Generated from `#/components/schemas/AudiobookInfo/narrator`.
+            internal var narrator: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/AudiobookInfo/sampleRate`.
+            internal var sampleRate: Swift.Int32?
+            /// - Remark: Generated from `#/components/schemas/AudiobookInfo/title`.
+            internal var title: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/AudiobookInfo/totalSizeBytes`.
+            internal var totalSizeBytes: Swift.Int64?
+            /// - Remark: Generated from `#/components/schemas/AudiobookInfo/tracks`.
+            internal var tracks: [Components.Schemas.AudiobookTrack]?
+            /// Creates a new `AudiobookInfo`.
+            ///
+            /// - Parameters:
+            ///   - author:
+            ///   - bitrate:
+            ///   - bookFileId:
+            ///   - bookId:
+            ///   - channels:
+            ///   - chapters:
+            ///   - codec:
+            ///   - durationMs:
+            ///   - folderBased:
+            ///   - narrator:
+            ///   - sampleRate:
+            ///   - title:
+            ///   - totalSizeBytes:
+            ///   - tracks:
+            internal init(
+                author: Swift.String? = nil,
+                bitrate: Swift.Int32? = nil,
+                bookFileId: Swift.Int64? = nil,
+                bookId: Swift.Int64? = nil,
+                channels: Swift.Int32? = nil,
+                chapters: [Components.Schemas.AudiobookChapter]? = nil,
+                codec: Swift.String? = nil,
+                durationMs: Swift.Int64? = nil,
+                folderBased: Swift.Bool? = nil,
+                narrator: Swift.String? = nil,
+                sampleRate: Swift.Int32? = nil,
+                title: Swift.String? = nil,
+                totalSizeBytes: Swift.Int64? = nil,
+                tracks: [Components.Schemas.AudiobookTrack]? = nil
+            ) {
+                self.author = author
+                self.bitrate = bitrate
+                self.bookFileId = bookFileId
+                self.bookId = bookId
+                self.channels = channels
+                self.chapters = chapters
+                self.codec = codec
+                self.durationMs = durationMs
+                self.folderBased = folderBased
+                self.narrator = narrator
+                self.sampleRate = sampleRate
+                self.title = title
+                self.totalSizeBytes = totalSizeBytes
+                self.tracks = tracks
+            }
+            internal enum CodingKeys: String, CodingKey {
+                case author
+                case bitrate
+                case bookFileId
+                case bookId
+                case channels
+                case chapters
+                case codec
+                case durationMs
+                case folderBased
+                case narrator
+                case sampleRate
+                case title
+                case totalSizeBytes
+                case tracks
+            }
+        }
         /// - Remark: Generated from `#/components/schemas/AudiobookProgress`.
         internal struct AudiobookProgress: Codable, Hashable, Sendable {
             /// - Remark: Generated from `#/components/schemas/AudiobookProgress/percentage`.
@@ -1110,6 +1246,53 @@ extension Components {
                 case positionMs
                 case trackIndex
                 case trackPositionMs
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/AudiobookTrack`.
+        internal struct AudiobookTrack: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/AudiobookTrack/cumulativeStartMs`.
+            internal var cumulativeStartMs: Swift.Int64?
+            /// - Remark: Generated from `#/components/schemas/AudiobookTrack/durationMs`.
+            internal var durationMs: Swift.Int64?
+            /// - Remark: Generated from `#/components/schemas/AudiobookTrack/fileName`.
+            internal var fileName: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/AudiobookTrack/fileSizeBytes`.
+            internal var fileSizeBytes: Swift.Int64?
+            /// - Remark: Generated from `#/components/schemas/AudiobookTrack/index`.
+            internal var index: Swift.Int32?
+            /// - Remark: Generated from `#/components/schemas/AudiobookTrack/title`.
+            internal var title: Swift.String?
+            /// Creates a new `AudiobookTrack`.
+            ///
+            /// - Parameters:
+            ///   - cumulativeStartMs:
+            ///   - durationMs:
+            ///   - fileName:
+            ///   - fileSizeBytes:
+            ///   - index:
+            ///   - title:
+            internal init(
+                cumulativeStartMs: Swift.Int64? = nil,
+                durationMs: Swift.Int64? = nil,
+                fileName: Swift.String? = nil,
+                fileSizeBytes: Swift.Int64? = nil,
+                index: Swift.Int32? = nil,
+                title: Swift.String? = nil
+            ) {
+                self.cumulativeStartMs = cumulativeStartMs
+                self.durationMs = durationMs
+                self.fileName = fileName
+                self.fileSizeBytes = fileSizeBytes
+                self.index = index
+                self.title = title
+            }
+            internal enum CodingKeys: String, CodingKey {
+                case cumulativeStartMs
+                case durationMs
+                case fileName
+                case fileSizeBytes
+                case index
+                case title
             }
         }
         /// - Remark: Generated from `#/components/schemas/BookFileProgress`.

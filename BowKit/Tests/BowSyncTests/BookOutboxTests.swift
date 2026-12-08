@@ -27,6 +27,14 @@ private actor FakeDestination: BookStateDestination {
         sent.append(Sent(bookID: bookID, fileID: fileID, cfi: cfi, percentage: percentage))
     }
 
+    private(set) var audioPositions: [Int64] = []
+
+    func updateAudiobookProgress(bookID: Int64, positionMs: Int64, trackIndex: Int?, trackPositionMs: Int64?,
+                                 percentage: Double) async throws {
+        if let error { throw error }
+        audioPositions.append(positionMs)
+    }
+
     private(set) var statuses: [GrimmoryReadStatus] = []
     private(set) var ratings: [Int?] = []
 
@@ -211,6 +219,27 @@ private actor FakeDestination: BookStateDestination {
 
         #expect(await OutboxPusher(modelContainer: container).pushPending { _ in server }.sent == 1)
         #expect(await server.pdfPages == [5])
+        #expect(await server.sent.isEmpty)
+    }
+
+    @Test func audiobookPositionsGoOutAsMilliseconds() async throws {
+        let container = try BowStore.makeContainer(inMemory: true)
+        let context = container.mainContext
+        let account = Account(kind: .grimmory, displayName: "Home", serverURL: URL(string: "https://books.example.com"))
+        let book = Book(account: account, remoteID: 7, title: "Heard Aloud")
+        let progress = ReadingProgress(book: book, fraction: 0.25)
+        progress.audioPosition = (positionMs: 90_000, trackIndex: 2, trackPositionMs: 15_000)
+        context.insert(account)
+        context.insert(book)
+        context.insert(BookFile(book: book, format: .audiobook, remoteFileID: 70))
+        context.insert(progress)
+        BookOutbox.enqueue(.progress, bookID: book.id, in: context)
+        try context.save()
+        let server = FakeDestination()
+
+        #expect(progress.audioPosition?.trackIndex == 2)
+        #expect(await OutboxPusher(modelContainer: container).pushPending { _ in server }.sent == 1)
+        #expect(await server.audioPositions == [90_000])
         #expect(await server.sent.isEmpty)
     }
 }

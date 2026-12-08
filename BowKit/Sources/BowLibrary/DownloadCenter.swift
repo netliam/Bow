@@ -94,11 +94,11 @@ public final class DownloadCenter {
             }
             do {
                 try GrimmoryClient.checkDownload(statusCode: statusCode, mimeType: mimeType)
-                let path = try storage.store(downloaded: temporary, bookID: book.id, format: file.format)
-                let attributes = try? FileManager.default.attributesOfItem(
-                    atPath: storage.url(forRelativePath: path).path(percentEncoded: false))
+                let path = file.format == .audiobook
+                    ? try storage.store(downloadedAudiobook: temporary, bookID: book.id, mimeType: mimeType)
+                    : try storage.store(downloaded: temporary, bookID: book.id, format: file.format)
                 file.localRelativePath = path
-                file.sizeBytes = (attributes?[.size] as? NSNumber)?.int64Value ?? file.sizeBytes
+                file.sizeBytes = Self.size(of: storage.url(forRelativePath: path)) ?? file.sizeBytes
                 file.downloadState = .downloaded
             } catch {
                 try? FileManager.default.removeItem(at: temporary)
@@ -144,6 +144,16 @@ public final class DownloadCenter {
             }
         }
         try? context.save()
+    }
+
+    /// A file's size, or for a folder (a multi-track audiobook) the size of everything in it.
+    nonisolated static func size(of url: URL) -> Int64? {
+        let isFolder = (try? url.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true
+        let files = isFolder
+            ? (FileManager.default.enumerator(at: url, includingPropertiesForKeys: [.fileSizeKey])?.compactMap { $0 as? URL } ?? [])
+            : [url]
+        let sizes = files.compactMap { try? $0.resourceValues(forKeys: [.fileSizeKey]).fileSize }
+        return sizes.isEmpty ? nil : Int64(sizes.reduce(0, +))
     }
 
     static func message(for error: any Error) -> String {

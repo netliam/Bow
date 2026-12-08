@@ -72,7 +72,10 @@ final class LocalImporter {
             problem = nil
         } catch {
             storage.removeFiles(for: bookID)
-            problem = "Couldn't add “\(name)”: it isn't an EPUB Bow can read."
+            // File system problems (a full disk, a file that can't be read) say so; the rest come from the EPUB.
+            problem = error is CocoaError
+                ? "Couldn't add “\(name)”: \(error.localizedDescription)"
+                : "Couldn't add “\(name)”: it isn't an EPUB Bow can read."
         }
     }
 

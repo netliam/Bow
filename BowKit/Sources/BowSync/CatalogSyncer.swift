@@ -90,6 +90,16 @@ public actor CatalogSyncer {
         if let fileID = summary.primaryFileID {
             if let file = book.files.first(where: { $0.remoteFileID == fileID }) {
                 file.formatRaw = Self.format(summary.primaryFileType).rawValue
+            } else if let file = book.files.first {
+                // The server replaced the book's file (a new edition, say). Sync keeps one file per book, so this
+                // record becomes the new one; the old download is a different file, so it no longer counts.
+                // shortcut: the old copy stays on disk until the book is downloaded again (which clears its
+                // folder); remove it here once BowSync can reach `BookStorage`.
+                file.remoteFileID = fileID
+                file.formatRaw = Self.format(summary.primaryFileType).rawValue
+                file.localRelativePath = nil
+                file.sizeBytes = nil
+                file.downloadState = .remote
             } else {
                 modelContext.insert(BookFile(book: book, format: Self.format(summary.primaryFileType), remoteFileID: fileID))
             }
@@ -112,6 +122,7 @@ public actor CatalogSyncer {
         case "EPUB": .epub
         case "PDF": .pdf
         case "CBX", "CBZ", "CBR", "CB7": .cbx
+        case "AUDIOBOOK": .audiobook
         default: .other
         }
     }
@@ -122,6 +133,8 @@ public actor CatalogSyncer {
             s.addedOn.map { "\($0.timeIntervalSince1970)" }, s.readStatus, s.personalRating.map(String.init),
             s.readProgress.map { "\($0)" }, s.primaryFileID.map(String.init), s.primaryFileType,
             s.coverUpdatedOn.map { "\($0.timeIntervalSince1970)" },
+            // The mapped format too, so books re-sync when Bow learns a new one (audiobooks were `other`).
+            format(s.primaryFileType).rawValue,
         ]
         let joined = fields.map { $0 ?? "\u{0}" }.joined(separator: "\u{1E}")
         return SHA256.hash(data: Data(joined.utf8)).map { String(format: "%02x", $0) }.joined()

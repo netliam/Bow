@@ -239,7 +239,11 @@ private struct ContinueCard: View {
     }
 
     private var detail: String {
-        let kind = book.readableFile?.format == .pdf ? "PDF" : "Book"
+        let kind = switch book.readableFile?.format {
+        case .pdf: "PDF"
+        case .audiobook: "Audiobook"
+        default: "Book"
+        }
         let percent = Int(((book.progress?.fraction ?? 0) * 100).rounded())
         return "\(kind) · \(percent)%"
     }

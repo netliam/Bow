@@ -11,14 +11,25 @@ final class LibrarySync {
     var problem: String?
 
     private var isPushing = false
+    /// A push was asked for while one was running: changes queued since then weren't in its list.
+    private var needsAnotherPush = false
 
     /// Sends changes waiting in the outbox (reading positions, read status, ratings, annotations, shelves). Runs
     /// before every catalog pull, so what comes back already includes this device's changes.
     func pushChanges(_ container: ModelContainer) async {
-        guard !isPushing else { return }
+        guard !isPushing else {
+            needsAnotherPush = true
+            return
+        }
         isPushing = true
         defer { isPushing = false }
+        repeat {
+            needsAnotherPush = false
+            await pushOnce(container)
+        } while needsAnotherPush
+    }
 
+    private func pushOnce(_ container: ModelContainer) async {
         var clients: [UUID: GrimmoryClient] = [:]
         for account in (try? container.mainContext.fetch(FetchDescriptor<Account>())) ?? [] {
             clients[account.id] = GrimmoryAccounts.client(for: account)

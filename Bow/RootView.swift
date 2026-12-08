@@ -17,6 +17,7 @@ struct RootView: View {
     @Environment(\.modelContext) private var modelContext
     @Environment(LibrarySync.self) private var librarySync
     @Environment(BookIntake.self) private var intake
+    @Environment(AudioPlayer.self) private var audio
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Query(sort: \Shelf.name) private var shelves: [Shelf]
 
@@ -97,6 +98,12 @@ struct RootView: View {
             }
         }
         .tabViewStyle(.sidebarAdaptable)
+        #if os(iOS)
+        .tabViewBottomAccessory(isEnabled: audio.book != nil) { MiniPlayer() }
+        #endif
+        .sheet(isPresented: Binding(get: { audio.isShowingPlayer }, set: { audio.isShowingPlayer = $0 })) {
+            AudioPlayerView()
+        }
         .tabViewSidebarBottomBar {
             AccountButton(showsName: true)
                 .padding(.horizontal, 12)
@@ -139,6 +146,16 @@ extension RootView {
         NavigationStack {
             MacPageStack(stack: stack) { root().pageAppear() } page: { bookPage($0) }
         }
+        .overlay(alignment: .bottom) {
+            if audio.book != nil {
+                MiniPlayer()
+                    .frame(maxWidth: 520, minHeight: 52)
+                    .glassEffect(.regular.interactive(), in: .capsule)
+                    .padding(16)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+            }
+        }
+        .animation(.smooth, value: audio.book?.id)
         // In the tab, so the card leaves the sidebar uncovered.
         .overlay {
             BookCardOverlay(card: actions.card, space: cardSpace)

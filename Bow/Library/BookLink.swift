@@ -8,13 +8,16 @@ struct BookLink<Label: View>: View {
     var books: [Book] = []
     @ViewBuilder let label: Label
     @Environment(AppActions.self) private var actions
+    @Environment(AudioPlayer.self) private var audio
     @Environment(\.bookCardSpace) private var space
     /// This link's own id for the flying cover.
     @State private var linkID = UUID()
 
     var body: some View {
         if book.account?.kind == .local, book.readableFile != nil {
-            Button { actions.openReader(book) } label: { label }
+            Button {
+                if book.isAudiobook { Task { await audio.play(book) } } else { actions.openReader(book) }
+            } label: { label }
         } else {
             #if os(macOS)
             Button { actions.showCard(book, among: books, from: linkID) } label: {
