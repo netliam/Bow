@@ -20,6 +20,7 @@ struct BookDetailView: View {
     @Environment(DownloadCenter.self) private var downloads
     @Environment(LocalImporter.self) private var importer
     @Environment(AppActions.self) private var actions
+    @Environment(AudioPlayer.self) private var audio
     @State private var detail: GrimmoryBookDetail?
     @State private var readerBook: Book?
     @State private var openWhenDownloaded = false
@@ -120,7 +121,8 @@ struct BookDetailView: View {
             switch file.downloadState {
             case .downloaded:
                 Button { read() } label: {
-                    Label(hasStarted ? "Continue Reading" : "Read", systemImage: "book")
+                    Label(book.isAudiobook ? (hasStarted ? "Continue Listening" : "Listen") : (hasStarted ? "Continue Reading" : "Read"),
+                          systemImage: book.isAudiobook ? "headphones" : "book")
                         .frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.borderedProminent)
@@ -132,15 +134,26 @@ struct BookDetailView: View {
                 }
             case .remote, .failed:
                 VStack(alignment: .leading, spacing: 8) {
-                    Button {
-                        openWhenDownloaded = true
-                        downloads.download(file)
-                    } label: {
-                        Label("Download and Read", systemImage: "icloud.and.arrow.down")
-                            .frame(maxWidth: .infinity)
+                    if book.isAudiobook {
+                        // Audiobooks stream; downloading is for offline.
+                        Button { read() } label: {
+                            Label(hasStarted ? "Continue Listening" : "Listen", systemImage: "headphones")
+                                .frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .controlSize(.large)
+                        Button("Download for Offline", systemImage: "icloud.and.arrow.down") { downloads.download(file) }
+                    } else {
+                        Button {
+                            openWhenDownloaded = true
+                            downloads.download(file)
+                        } label: {
+                            Label("Download and Read", systemImage: "icloud.and.arrow.down")
+                                .frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .controlSize(.large)
                     }
-                    .buttonStyle(.borderedProminent)
-                    .controlSize(.large)
                     if let failure = downloads.failures[file.id] {
                         Label(failure, systemImage: "exclamationmark.triangle")
                             .font(.footnote)
@@ -149,7 +162,7 @@ struct BookDetailView: View {
                 }
             }
         } else {
-            Label("Bow opens EPUB and PDF books for now. Comic support is coming.", systemImage: "info.circle")
+            Label("Bow opens EPUB and PDF books and audiobooks for now. Comic support is coming.", systemImage: "info.circle")
                 .font(.footnote)
                 .foregroundStyle(.secondary)
         }
@@ -380,7 +393,8 @@ struct BookDetailView: View {
     private var cardReadBox: some View {
         HStack(alignment: .center) {
             VStack(alignment: .leading, spacing: 3) {
-                Text(file?.format.rawValue.uppercased() ?? "Book").font(.headline)
+                Text(file?.format == .audiobook ? "Audiobook" : file?.format.rawValue.uppercased() ?? "Book")
+                    .font(.headline)
                 let facts = [detail?.publishedDate.map { String($0.prefix(4)) },
                              detail?.pageCount.map { "\($0) Pages" },
                              readFraction.map { "\(Int((min($0, 1) * 100).rounded()))% read" }]
@@ -400,7 +414,7 @@ struct BookDetailView: View {
         if let file {
             switch file.downloadState {
             case .downloaded:
-                Button(hasStarted ? "Continue" : "Read") { read() }
+                Button(hasStarted ? "Continue" : book.isAudiobook ? "Listen" : "Read") { read() }
                     .buttonStyle(CardButtonStyle())
             case .downloading:
                 HStack {
@@ -411,11 +425,19 @@ struct BookDetailView: View {
                 }
             case .remote, .failed:
                 VStack(alignment: .trailing, spacing: 6) {
-                    Button("Download") {
-                        openWhenDownloaded = true
-                        downloads.download(file)
+                    if book.isAudiobook {
+                        Button(hasStarted ? "Continue" : "Listen") { read() }
+                            .buttonStyle(CardButtonStyle())
+                        Button("Download for Offline") { downloads.download(file) }
+                            .buttonStyle(.plain)
+                            .font(.caption.weight(.medium))
+                    } else {
+                        Button("Download") {
+                            openWhenDownloaded = true
+                            downloads.download(file)
+                        }
+                        .buttonStyle(CardButtonStyle())
                     }
-                    .buttonStyle(CardButtonStyle())
                     if let failure = downloads.failures[file.id] {
                         Label(failure, systemImage: "exclamationmark.triangle").font(.caption)
                     }
@@ -475,6 +497,11 @@ struct BookDetailView: View {
 
     /// Opens the reader over the whole screen (on a Mac, in place of the window's content).
     private func read() {
+        if book.isAudiobook {
+            actions.closeCard()
+            Task { await audio.play(book) }
+            return
+        }
         #if os(macOS)
         actions.openReader(book)
         #else

@@ -6,6 +6,8 @@ import SwiftData
 public protocol BookStateDestination: Sendable {
     func updateEpubProgress(bookID: Int64, fileID: Int64, cfi: String?, href: String?, percentage: Double) async throws
     func updatePDFProgress(bookID: Int64, fileID: Int64, page: Int, percentage: Double) async throws
+    func updateAudiobookProgress(bookID: Int64, positionMs: Int64, trackIndex: Int?, trackPositionMs: Int64?,
+                                 percentage: Double) async throws
     func updateReadStatus(bookID: Int64, status: GrimmoryReadStatus) async throws
     func updateRating(bookID: Int64, rating: Int?) async throws
 }
@@ -82,7 +84,12 @@ public actor OutboxPusher {
                 case .progress:
                     guard let file = book.readableFile, let fileID = file.remoteFileID, let progress = book.progress
                     else { break }
-                    if file.format == .pdf {
+                    if file.format == .audiobook {
+                        guard let position = progress.audioPosition else { break }
+                        try await server.updateAudiobookProgress(
+                            bookID: remoteID, positionMs: position.positionMs, trackIndex: position.trackIndex,
+                            trackPositionMs: position.trackPositionMs, percentage: progress.fraction * 100)
+                    } else if file.format == .pdf {
                         guard let index = progress.spineIndex else { break }
                         try await server.updatePDFProgress(bookID: remoteID, fileID: fileID, page: index + 1,
                                                            percentage: progress.fraction * 100)

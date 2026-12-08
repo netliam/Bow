@@ -1843,6 +1843,77 @@ internal struct Client: APIProtocol {
             }
         )
     }
+    /// Get audiobook info
+    ///
+    /// Retrieve metadata including duration, chapters/tracks, and audio details for an audiobook.
+    ///
+    /// - Remark: HTTP `GET /api/v1/audiobooks/{bookId}/info`.
+    /// - Remark: Generated from `#/paths//api/v1/audiobooks/{bookId}/info/get(getAudiobookInfo)`.
+    internal func getAudiobookInfo(_ input: Operations.GetAudiobookInfo.Input) async throws -> Operations.GetAudiobookInfo.Output {
+        try await client.send(
+            input: input,
+            forOperation: Operations.GetAudiobookInfo.id,
+            serializer: { input in
+                let path = try converter.renderedPath(
+                    template: "/api/v1/audiobooks/{}/info",
+                    parameters: [
+                        input.path.bookId
+                    ]
+                )
+                var request: HTTPTypes.HTTPRequest = .init(
+                    soar_path: path,
+                    method: .get
+                )
+                suppressMutabilityWarning(&request)
+                try converter.setQueryItemAsURI(
+                    in: &request,
+                    style: .form,
+                    explode: true,
+                    name: "bookType",
+                    value: input.query.bookType
+                )
+                converter.setAcceptHeader(
+                    in: &request.headerFields,
+                    contentTypes: input.headers.accept
+                )
+                return (request, nil)
+            },
+            deserializer: { response, responseBody in
+                switch response.status.code {
+                case 200:
+                    let contentType = converter.extractContentTypeIfPresent(in: response.headerFields)
+                    let body: Operations.GetAudiobookInfo.Output.Ok.Body
+                    let chosenContentType = try converter.bestContentType(
+                        received: contentType,
+                        options: [
+                            "application/json"
+                        ]
+                    )
+                    switch chosenContentType {
+                    case "application/json":
+                        body = try await converter.getResponseBodyAsJSON(
+                            Components.Schemas.AudiobookInfo.self,
+                            from: responseBody,
+                            transforming: { value in
+                                .json(value)
+                            }
+                        )
+                    default:
+                        preconditionFailure("bestContentType chose an invalid content type.")
+                    }
+                    return .ok(.init(body: body))
+                default:
+                    return .undocumented(
+                        statusCode: response.status.code,
+                        .init(
+                            headerFields: response.headerFields,
+                            body: responseBody
+                        )
+                    )
+                }
+            }
+        )
+    }
     /// Login user
     ///
     /// Authenticate a user and return JWT tokens.

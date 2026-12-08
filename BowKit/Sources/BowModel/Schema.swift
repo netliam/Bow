@@ -88,7 +88,7 @@ public enum BowSchemaV2: VersionedSchema {
 
     @Model
     public final class BookFile {
-        public enum Format: String, Codable, Sendable { case epub, pdf, cbx, other }
+        public enum Format: String, Codable, Sendable { case epub, pdf, cbx, audiobook, other }
         public enum DownloadState: String, Codable, Sendable { case remote, downloading, downloaded, failed }
 
         @Attribute(.unique) public var id: UUID

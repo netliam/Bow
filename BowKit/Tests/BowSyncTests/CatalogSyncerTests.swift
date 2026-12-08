@@ -119,7 +119,8 @@ private func summary(_ id: Int64, _ title: String, type: String = "EPUB", progre
         #expect(CatalogSyncer.format("EPUB") == .epub)
         #expect(CatalogSyncer.format("pdf") == .pdf)
         #expect(CatalogSyncer.format("CBX") == .cbx)
-        #expect(CatalogSyncer.format("AUDIOBOOK") == .other)
+        #expect(CatalogSyncer.format("AUDIOBOOK") == .audiobook)
+        #expect(CatalogSyncer.format("MOBI") == .other)
         #expect(CatalogSyncer.format(nil) == .other)
     }
 
@@ -140,6 +141,28 @@ private func summary(_ id: Int64, _ title: String, type: String = "EPUB", progre
 
         #expect(try books().first { $0.remoteID == 1 }?.progress?.fraction == 0.6)
         #expect(try books().first { $0.remoteID == 2 }?.progress?.fraction == 0.5)
+    }
+
+    @Test func aReplacedFileTakesOverTheBooksFileRecord() async throws {
+        let catalog = FakeCatalog([summary(1, "Dune")])
+        let syncer = CatalogSyncer(modelContainer: container)
+        _ = try await syncer.sync(accountID: accountID, from: catalog)
+        let file = try #require(try books().first?.files.first)
+        file.localRelativePath = "x/book.epub"
+        file.downloadState = .downloaded
+        try container.mainContext.save()
+
+        var replaced = summary(1, "Dune")
+        replaced.primaryFileID = 99
+        await catalog.set([replaced])
+        _ = try await syncer.sync(accountID: accountID, from: catalog)
+
+        // A fresh context: the main one still holds the edits made above.
+        let files = try ModelContext(container).fetch(FetchDescriptor<BookFile>())
+        #expect(files.count == 1)
+        #expect(files.first?.remoteFileID == 99)
+        #expect(files.first?.downloadState == .remote)
+        #expect(files.first?.localRelativePath == nil)
     }
 
     @Test func oneClientPerAccount() {

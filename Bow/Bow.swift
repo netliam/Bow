@@ -14,12 +14,13 @@ import SwiftUI
     @Environment(\.scenePhase) private var scenePhase
 
     private let container: ModelContainer
-    @State private var librarySync = LibrarySync()
+    @State private var librarySync: LibrarySync
     @State private var authors = AuthorDirectory()
     @State private var readingStats = ReadingStatsStore()
     @State private var downloads: DownloadCenter
     @State private var importer: LocalImporter
     @State private var intake: BookIntake
+    @State private var audio: AudioPlayer
 
     nonisolated static let refreshTaskID = "app.bow.refresh"
 
@@ -37,6 +38,9 @@ import SwiftUI
             let importer = LocalImporter(context: container.mainContext)
             _importer = State(initialValue: importer)
             _intake = State(initialValue: BookIntake(context: container.mainContext, importer: importer))
+            let librarySync = LibrarySync()
+            _librarySync = State(initialValue: librarySync)
+            _audio = State(initialValue: AudioPlayer(context: container.mainContext, librarySync: librarySync))
         } catch {
             // A store that can't open (e.g. a failed migration) leaves the app with nothing to show.
             fatalError("Couldn't open Bow's library store: \(error)")
@@ -52,6 +56,7 @@ import SwiftUI
                 .environment(authors)
                 .environment(intake)
                 .environment(readingStats)
+                .environment(audio)
                 .onOpenURL { url in intake.receive([url]) }
         }
         .modelContainer(container)

@@ -49,6 +49,29 @@ private func makeEPUB() throws -> URL {
         storage.removeFiles(for: bookID)
         #expect(!FileManager.default.fileExists(atPath: storage.directory(for: bookID).path(percentEncoded: false)))
     }
+
+    @Test func storesAudiobooksByTypeAndUnzipsTrackFolders() throws {
+        let storage = BookStorage(root: temporaryDirectory().appending(path: "Books"))
+
+        let mp3 = temporaryDirectory().appending(path: "download.tmp")
+        try Data([0x49, 0x44, 0x33, 0x04]).write(to: mp3)  // "ID3", as an MP3 starts.
+        let single = UUID()
+        #expect(try storage.store(downloadedAudiobook: mp3, bookID: single, mimeType: "audio/mpeg")
+            == "\(single.uuidString)/book.mp3")
+
+        let folder = UUID()
+        let path = try storage.store(downloadedAudiobook: try makeEPUB(), bookID: folder, mimeType: "application/zip")
+        #expect(path == "\(folder.uuidString)/tracks")
+        let tracks = storage.url(forRelativePath: path)
+        #expect(FileManager.default.fileExists(atPath: tracks.appending(path: "mimetype").path(percentEncoded: false)))
+        // The folder's size is what's in it, not the folder entry's own few bytes.
+        let inside = try FileManager.default.attributesOfItem(
+            atPath: tracks.appending(path: "mimetype").path(percentEncoded: false))[.size] as? Int
+        #expect(DownloadCenter.size(of: tracks).map { $0 >= Int64(inside ?? 0) && $0 > 0 } == true)
+        #expect(DownloadCenter.size(of: storage.url(forRelativePath: "\(single.uuidString)/book.mp3")) == 4)
+        #expect(!FileManager.default.fileExists(atPath: storage.directory(for: folder).appending(path: "book.zip")
+            .path(percentEncoded: false)))
+    }
 }
 
 struct FakeFileSource: BookFileSource {

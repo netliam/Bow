@@ -128,6 +128,13 @@ internal protocol APIProtocol: Sendable {
     /// - Remark: HTTP `GET /api/v1/app/shelves/magic`.
     /// - Remark: Generated from `#/paths//api/v1/app/shelves/magic/get(appGetMagicShelves)`.
     func appGetMagicShelves(_ input: Operations.AppGetMagicShelves.Input) async throws -> Operations.AppGetMagicShelves.Output
+    /// Get audiobook info
+    ///
+    /// Retrieve metadata including duration, chapters/tracks, and audio details for an audiobook.
+    ///
+    /// - Remark: HTTP `GET /api/v1/audiobooks/{bookId}/info`.
+    /// - Remark: Generated from `#/paths//api/v1/audiobooks/{bookId}/info/get(getAudiobookInfo)`.
+    func getAudiobookInfo(_ input: Operations.GetAudiobookInfo.Input) async throws -> Operations.GetAudiobookInfo.Output
     /// Login user
     ///
     /// Authenticate a user and return JWT tokens.
@@ -568,6 +575,23 @@ extension APIProtocol {
     /// - Remark: Generated from `#/paths//api/v1/app/shelves/magic/get(appGetMagicShelves)`.
     internal func appGetMagicShelves(headers: Operations.AppGetMagicShelves.Input.Headers = .init()) async throws -> Operations.AppGetMagicShelves.Output {
         try await appGetMagicShelves(Operations.AppGetMagicShelves.Input(headers: headers))
+    }
+    /// Get audiobook info
+    ///
+    /// Retrieve metadata including duration, chapters/tracks, and audio details for an audiobook.
+    ///
+    /// - Remark: HTTP `GET /api/v1/audiobooks/{bookId}/info`.
+    /// - Remark: Generated from `#/paths//api/v1/audiobooks/{bookId}/info/get(getAudiobookInfo)`.
+    internal func getAudiobookInfo(
+        path: Operations.GetAudiobookInfo.Input.Path,
+        query: Operations.GetAudiobookInfo.Input.Query = .init(),
+        headers: Operations.GetAudiobookInfo.Input.Headers = .init()
+    ) async throws -> Operations.GetAudiobookInfo.Output {
+        try await getAudiobookInfo(Operations.GetAudiobookInfo.Input(
+            path: path,
+            query: query,
+            headers: headers
+        ))
     }
     /// Login user
     ///

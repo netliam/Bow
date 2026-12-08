@@ -34,6 +34,8 @@ filter:
     - updateBookProgress
     - appUpdateStatus
     - appUpdateRating
+    # Audiobooks (the streams are fetched by AVPlayer, not through the client)
+    - getAudiobookInfo
     # Annotations and bookmarks
     - getAnnotationsForBook
     - createAnnotation

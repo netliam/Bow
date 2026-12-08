@@ -2678,6 +2678,156 @@ internal enum Operations {
             }
         }
     }
+    /// Get audiobook info
+    ///
+    /// Retrieve metadata including duration, chapters/tracks, and audio details for an audiobook.
+    ///
+    /// - Remark: HTTP `GET /api/v1/audiobooks/{bookId}/info`.
+    /// - Remark: Generated from `#/paths//api/v1/audiobooks/{bookId}/info/get(getAudiobookInfo)`.
+    internal enum GetAudiobookInfo {
+        internal static let id: Swift.String = "getAudiobookInfo"
+        internal struct Input: Sendable, Hashable {
+            /// - Remark: Generated from `#/paths/api/v1/audiobooks/{bookId}/info/GET/path`.
+            internal struct Path: Sendable, Hashable {
+                /// ID of the book
+                ///
+                /// - Remark: Generated from `#/paths/api/v1/audiobooks/{bookId}/info/GET/path/bookId`.
+                internal var bookId: Swift.Int64
+                /// Creates a new `Path`.
+                ///
+                /// - Parameters:
+                ///   - bookId: ID of the book
+                internal init(bookId: Swift.Int64) {
+                    self.bookId = bookId
+                }
+            }
+            internal var path: Operations.GetAudiobookInfo.Input.Path
+            /// - Remark: Generated from `#/paths/api/v1/audiobooks/{bookId}/info/GET/query`.
+            internal struct Query: Sendable, Hashable {
+                /// Optional book type for alternative format (e.g., AUDIOBOOK)
+                ///
+                /// - Remark: Generated from `#/paths/api/v1/audiobooks/{bookId}/info/GET/query/bookType`.
+                internal var bookType: Swift.String?
+                /// Creates a new `Query`.
+                ///
+                /// - Parameters:
+                ///   - bookType: Optional book type for alternative format (e.g., AUDIOBOOK)
+                internal init(bookType: Swift.String? = nil) {
+                    self.bookType = bookType
+                }
+            }
+            internal var query: Operations.GetAudiobookInfo.Input.Query
+            /// - Remark: Generated from `#/paths/api/v1/audiobooks/{bookId}/info/GET/header`.
+            internal struct Headers: Sendable, Hashable {
+                internal var accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.GetAudiobookInfo.AcceptableContentType>]
+                /// Creates a new `Headers`.
+                ///
+                /// - Parameters:
+                ///   - accept:
+                internal init(accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.GetAudiobookInfo.AcceptableContentType>] = .defaultValues()) {
+                    self.accept = accept
+                }
+            }
+            internal var headers: Operations.GetAudiobookInfo.Input.Headers
+            /// Creates a new `Input`.
+            ///
+            /// - Parameters:
+            ///   - path:
+            ///   - query:
+            ///   - headers:
+            internal init(
+                path: Operations.GetAudiobookInfo.Input.Path,
+                query: Operations.GetAudiobookInfo.Input.Query = .init(),
+                headers: Operations.GetAudiobookInfo.Input.Headers = .init()
+            ) {
+                self.path = path
+                self.query = query
+                self.headers = headers
+            }
+        }
+        internal enum Output: Sendable, Hashable {
+            internal struct Ok: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/api/v1/audiobooks/{bookId}/info/GET/responses/200/content`.
+                internal enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/api/v1/audiobooks/{bookId}/info/GET/responses/200/content/application\/json`.
+                    case json(Components.Schemas.AudiobookInfo)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    internal var json: Components.Schemas.AudiobookInfo {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                internal var body: Operations.GetAudiobookInfo.Output.Ok.Body
+                /// Creates a new `Ok`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                internal init(body: Operations.GetAudiobookInfo.Output.Ok.Body) {
+                    self.body = body
+                }
+            }
+            /// Audiobook info returned successfully
+            ///
+            /// - Remark: Generated from `#/paths//api/v1/audiobooks/{bookId}/info/get(getAudiobookInfo)/responses/200`.
+            ///
+            /// HTTP response code: `200 ok`.
+            case ok(Operations.GetAudiobookInfo.Output.Ok)
+            /// The associated value of the enum case if `self` is `.ok`.
+            ///
+            /// - Throws: An error if `self` is not `.ok`.
+            /// - SeeAlso: `.ok`.
+            internal var ok: Operations.GetAudiobookInfo.Output.Ok {
+                get throws {
+                    switch self {
+                    case let .ok(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "ok",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// Undocumented response.
+            ///
+            /// A response with a code that is not documented in the OpenAPI document.
+            case undocumented(statusCode: Swift.Int, OpenAPIRuntime.UndocumentedPayload)
+        }
+        internal enum AcceptableContentType: AcceptableProtocol {
+            case json
+            case other(Swift.String)
+            internal init?(rawValue: Swift.String) {
+                switch rawValue.lowercased() {
+                case "application/json":
+                    self = .json
+                default:
+                    self = .other(rawValue)
+                }
+            }
+            internal var rawValue: Swift.String {
+                switch self {
+                case let .other(string):
+                    return string
+                case .json:
+                    return "application/json"
+                }
+            }
+            internal static var allCases: [Self] {
+                [
+                    .json
+                ]
+            }
+        }
+    }
     /// Login user
     ///
     /// Authenticate a user and return JWT tokens.

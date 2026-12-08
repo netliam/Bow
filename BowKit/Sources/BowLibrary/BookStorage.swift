@@ -25,14 +25,43 @@ public struct BookStorage: Sendable {
     }
 
     /// Moves a finished download into place, replacing any older copy. Returns the relative path to store.
-    public func store(downloaded file: URL, bookID: UUID, format: BookFile.Format) throws -> String {
+    /// `fileExtension` overrides the format's usual one, for audiobooks, whose type is only known from the response.
+    public func store(downloaded file: URL, bookID: UUID, format: BookFile.Format, fileExtension: String? = nil) throws -> String {
         try prepareRoot()
         let directory = directory(for: bookID)
         try? FileManager.default.removeItem(at: directory)  // An older copy and its unzipped pages.
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        let name = "book.\(Self.fileExtension(for: format))"
+        let name = "book.\(fileExtension ?? Self.fileExtension(for: format))"
         try FileManager.default.moveItem(at: file, to: directory.appending(path: name))
         return "\(bookID.uuidString)/\(name)"
+    }
+
+    /// Moves a finished audiobook download into place: one audio file, named by its type, or for a folder-based
+    /// audiobook, which Grimmory sends as a zip, a `tracks` folder. Returns the relative path to store.
+    public func store(downloadedAudiobook file: URL, bookID: UUID, mimeType: String?) throws -> String {
+        let handle = try FileHandle(forReadingFrom: file)
+        let magic = try handle.read(upToCount: 4)
+        try handle.close()
+        guard magic == Data([0x50, 0x4B, 0x03, 0x04]) else {
+            return try store(downloaded: file, bookID: bookID, format: .audiobook,
+                             fileExtension: Self.audioExtension(forMIMEType: mimeType))
+        }
+        let zip = try store(downloaded: file, bookID: bookID, format: .audiobook, fileExtension: "zip")
+        let tracks = directory(for: bookID).appending(path: "tracks", directoryHint: .isDirectory)
+        try FileManager.default.unzipItem(at: url(forRelativePath: zip), to: tracks)
+        try? FileManager.default.removeItem(at: url(forRelativePath: zip))
+        return "\(bookID.uuidString)/tracks"
+    }
+
+    /// AVFoundation picks a local file's decoder by its extension.
+    static func audioExtension(forMIMEType mimeType: String?) -> String {
+        switch mimeType?.lowercased() {
+        case "audio/mpeg", "audio/mp3": "mp3"
+        case "audio/flac", "audio/x-flac": "flac"
+        case "audio/wav", "audio/x-wav": "wav"
+        case "audio/aac": "aac"
+        default: "m4b"  // audio/mp4, audio/x-m4b, audio/x-m4a, or unknown.
+        }
     }
 
     /// The unzipped EPUB folder the reader opens, unzipping on first use.
@@ -71,6 +100,7 @@ public struct BookStorage: Sendable {
         case .epub: "epub"
         case .pdf: "pdf"
         case .cbx: "cbz"
+        case .audiobook: "m4b"
         case .other: "bin"
         }
     }
